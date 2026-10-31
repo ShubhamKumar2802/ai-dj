@@ -1,0 +1,40 @@
+# playlist_islands experiment (openspec change: playlist-island-pairing).
+# Unknown keys are errors. Relative paths resolve against the repo root
+# (run_experiment.py chdirs there). Set exactly one of `tracks_dir` / `tracks`.
+
+outputs_dir: src/experiments/playlist_islands/outputs
+
+tracks_dir: music/gold-set
+tracks: null       # or a list of audio paths
+
+# Same values as vocal_free_windows/config.yaml, so cached stems are shared.
+separator:
+  model: htdemucs
+  shifts: 1
+  overlap: 0.25
+  device: auto
+  cache_dir: .cache/vocal_free_windows
+
+windows:
+  threshold_db: 18
+  floor_dbfs: -60
+  min_bars: 2
+
+grid:
+  lock_bars: 4        # grid locks at the first bar from which this many bars...
+  tolerance: 0.05     # ...are each within 5% of the length the BPM implies
+  max_drift_ms: 50    # pairs drifting more than this over the swap are invalid
+
+exit_after_bar: 32   # entry windows start by this bar; exit windows start after it
+swap_bars_options: [16, 8, 4]   # descending, even; each pair uses the longest that fits
+crossover_hz: 200
+
+max_stretches: [0.03, 0.06]   # one full run per limit (edge_builder's 3% / 6% tempo ratios)
+
+score:
+  weights: {key: 0.5, swap: 0.3, energy: 0.2}   # key must be the largest
+  energy_full_cost_db: 6.0  # edge_builder's energy_full_cost_delta
+  near_miss_factor: 2       # stretch up to this x the limit is a near-miss
+
+max_island_tracks: 16   # chain search is O(2^k * k^2); sparse valid pairs keep it fast
+peak_dbfs: -1.0         # each mix is scaled to this peak
