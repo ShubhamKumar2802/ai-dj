@@ -1,0 +1,68 @@
+# playlist_fallback experiment (openspec change: playlist-island-fallback-transitions).
+# Sister of playlist_islands, which it imports from and never changes. Unknown keys are errors.
+# Relative paths resolve against the repo root (run_experiment.py chdirs there). Set exactly
+# one of `tracks_dir` / `tracks`.
+#
+# To go back to playlist_islands' strict rules, set:
+#   transitions.trim_entry_to_grid_lock: false
+#   transitions.short_intro_entry: false
+#   transitions.cut.when_no_entry: false
+#   transitions.cut.when_grid_drift: false
+#   chain_search: island
+#   mix.join_islands: false
+#   windows.threshold_db: 18
+
+outputs_dir: src/experiments/playlist_fallback/outputs
+
+tracks_dir: music/gold-set
+tracks: null       # or a list of audio paths
+
+transitions:
+  trim_entry_to_grid_lock: true   # a window starting before the grid locks counts from the lock
+  short_intro_entry: true         # no full window: enter on one of at least half the shortest swap
+  cut:
+    when_no_entry: false          # B has no entry window: cut to its bar 1
+    when_grid_drift: false        # a swap over grid.max_drift_ms: cut to B's entry window
+    penalty: 0.25                 # added to a cut's score
+    max_per_chain: 2              # null = unlimited
+chain_search: tempo_ranges        # or island
+
+mix:
+  join_islands: true    # one mix.wav per run, slowest chain first; false: one mix per island
+  bridge:               # joins consecutive chains, whatever their tempo gap
+    type: echo_out
+    fade_bars: 4        # A fades to silence over this many of its bars
+    tail_bars: 2        # its echoes ring on over B's opening for this many of A's bars
+    feedback: 0.5       # each echo's level relative to the one before
+
+# Same separator as vocal_free_windows/config.yaml, so cached stems are shared.
+separator:
+  model: htdemucs
+  shifts: 1
+  overlap: 0.25
+  device: auto
+  cache_dir: .cache/vocal_free_windows
+
+windows:
+  threshold_db: 12   # clean bars sit this far below loud singing, so quiet chorus bars count
+  floor_dbfs: -60
+  min_bars: 2
+
+grid:
+  lock_bars: 4        # grid locks at the first bar from which this many bars...
+  tolerance: 0.05     # ...are each within 5% of the length the BPM implies
+  max_drift_ms: 50    # swaps drifting more than this are invalid, or cut if switched on
+
+exit_after_bar: 32   # entry windows start by this bar; exit windows start after it
+swap_bars_options: [16, 8, 4]   # descending, even; each pair uses the longest that fits
+crossover_hz: 200
+
+max_stretches: [0.03, 0.06]   # one full run per limit
+
+score:
+  weights: {key: 0.5, swap: 0.3, energy: 0.2}   # key must be the largest
+  energy_full_cost_db: 6.0
+  near_miss_factor: 2       # stretch up to this x the limit is a near-miss
+
+max_island_tracks: 16   # chain search guard: per tempo range, or per island under `island`
+peak_dbfs: -1.0         # each mix is scaled to this peak
